@@ -1,8 +1,24 @@
 "use client";
 
-import { Check, Copy, Mail, ShieldAlert, Smartphone } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Mail,
+  ShieldAlert,
+  Smartphone,
+} from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from "react";
 import { siteConfig } from "@/lib/siteConfig";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DELETION_SUBJECT = "Turf Run Account Deletion Request";
 
 const deletedItems = [
   "Firebase Authentication credentials and email address",
@@ -19,12 +35,24 @@ export function AccountDeletionPortal() {
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const trimmedEmail = email.trim();
 
   const buildRequestText = () => {
     return [
       "TURF RUN — ACCOUNT & DATA DELETION REQUEST",
-      `Registered Account Email: ${email.trim() || "[Enter your registered email]"}`,
+      `Registered Account Email: ${trimmedEmail || "[Enter your registered email]"}`,
       `Runner Tag / UID (optional): ${runnerTag.trim() || "Not provided"}`,
       `Reason (optional): ${reason.trim() || "Not provided"}`,
       "",
@@ -32,37 +60,70 @@ export function AccountDeletionPortal() {
     ].join("\n");
   };
 
+  const requestBody = buildRequestText();
+  const fullText = `To: ${siteConfig.supportEmail}\nSubject: ${DELETION_SUBJECT}\n\n${requestBody}`;
+  const encodedSubject = encodeURIComponent(DELETION_SUBJECT);
+  const encodedBody = encodeURIComponent(requestBody);
+  const mailtoHref = `mailto:${siteConfig.supportEmail}?subject=${encodedSubject}&body=${encodedBody}`;
+  const gmailWebHref = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    siteConfig.supportEmail
+  )}&su=${encodedSubject}&body=${encodedBody}`;
+
+  const validateRequest = (): boolean => {
+    if (!trimmedEmail || !EMAIL_PATTERN.test(trimmedEmail)) {
+      setStatusMessage(
+        "Please enter a valid registered email address before submitting or copying your request."
+      );
+      return false;
+    }
+    if (!confirmed) {
+      setStatusMessage(
+        "Please check the confirmation box acknowledging permanent account and data deletion."
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleMailtoSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !confirmed) return;
+    if (!validateRequest()) return;
 
-    const subject = encodeURIComponent("Turf Run Account Deletion Request");
-    const body = encodeURIComponent(buildRequestText());
-    window.location.href = `mailto:${siteConfig.supportEmail}?subject=${subject}&body=${body}`;
+    setShowPreview(true);
+    window.location.href = mailtoHref;
     setStatusMessage(
-      `Opened your email app addressed to ${siteConfig.supportEmail}. If nothing opened, use "Copy Deletion Request Details" below and email it manually.`
+      `Attempted to open your default email app addressed to ${siteConfig.supportEmail}. If nothing opened, use "Open in Gmail Web", "Copy Request Details", or the selectable text box below.`
+    );
+  };
+
+  const handleGmailClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!validateRequest()) {
+      e.preventDefault();
+      return;
+    }
+    setShowPreview(true);
+    setStatusMessage(
+      `Opened Gmail Web compose addressed to ${siteConfig.supportEmail}. Make sure you are signed into Gmail with ${trimmedEmail} before sending.`
     );
   };
 
   const handleCopy = async () => {
-    if (!email.trim() || !confirmed) {
-      setStatusMessage(
-        "Please enter your registered email address and check the confirmation box first."
-      );
-      return;
-    }
+    if (!validateRequest()) return;
 
-    const fullText = `To: ${siteConfig.supportEmail}\nSubject: Turf Run Account Deletion Request\n\n${buildRequestText()}`;
+    setShowPreview(true);
     try {
       await navigator.clipboard.writeText(fullText);
       setCopied(true);
       setStatusMessage(
-        `Copied deletion request details to your clipboard. Send them to ${siteConfig.supportEmail} from your registered email address.`
+        `Copied deletion request details to your clipboard. Send them to ${siteConfig.supportEmail} from ${trimmedEmail}.`
       );
-      setTimeout(() => setCopied(false), 3000);
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => setCopied(false), 3000);
     } catch {
       setStatusMessage(
-        `Clipboard access was unavailable. Please email ${siteConfig.supportEmail} directly from your registered email.`
+        `Clipboard access was unavailable. Select and copy the text in the box below, then email it to ${siteConfig.supportEmail} from ${trimmedEmail}.`
       );
     }
   };
@@ -133,6 +194,7 @@ export function AccountDeletionPortal() {
 
         {/* Option B: Web Request Builder (Zero-Backend) */}
         <form
+          noValidate
           onSubmit={handleMailtoSubmit}
           className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-6"
         >
@@ -147,9 +209,12 @@ export function AccountDeletionPortal() {
             Because Turf Run operates without a separate web login database,
             submit your request by sending it from your registered email address
             to{" "}
-            <strong className="text-[var(--text-primary)]">
+            <a
+              href={`mailto:${siteConfig.supportEmail}?subject=${encodedSubject}`}
+              className="font-semibold text-[var(--brand-primary)] underline hover:opacity-80"
+            >
               {siteConfig.supportEmail}
-            </strong>{" "}
+            </a>{" "}
             for ownership verification.
           </p>
 
@@ -222,26 +287,36 @@ export function AccountDeletionPortal() {
               </span>
             </label>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <button
                 type="submit"
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--danger-solid)] px-4 py-3 text-sm font-bold text-white transition-opacity hover:opacity-90"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--danger-solid)] px-4 py-3 text-sm font-bold text-white transition-opacity hover:opacity-90"
               >
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                <span>Open Deletion Email</span>
+                <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Open Email App</span>
               </button>
+              <a
+                href={gmailWebHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleGmailClick}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--brand-primary)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-bold text-[var(--brand-primary)] transition-colors hover:bg-[var(--bg-surface-alt)]"
+              >
+                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Open in Gmail Web</span>
+              </a>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-alt)]"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-alt)] sm:col-span-2"
               >
                 {copied ? (
                   <Check
-                    className="h-4 w-4 text-[var(--brand-primary)]"
+                    className="h-4 w-4 shrink-0 text-[var(--brand-primary)]"
                     aria-hidden="true"
                   />
                 ) : (
-                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
                 )}
                 <span>
                   {copied ? "Copied Details" : "Copy Request Details"}
@@ -257,6 +332,34 @@ export function AccountDeletionPortal() {
               >
                 {statusMessage}
               </p>
+            )}
+
+            {showPreview && (
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="deletion-request-preview"
+                    className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+                  >
+                    Selectable Request Text (Manual Fallback)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPreview(false)}
+                    className="text-xs font-semibold text-[var(--text-secondary)] underline hover:text-[var(--text-primary)]"
+                  >
+                    Hide
+                  </button>
+                </div>
+                <textarea
+                  id="deletion-request-preview"
+                  readOnly
+                  rows={7}
+                  value={fullText}
+                  onClick={(e) => e.currentTarget.select()}
+                  className="font-mono-telemetry mt-2 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 text-xs leading-relaxed text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+                />
+              </div>
             )}
           </div>
         </form>
