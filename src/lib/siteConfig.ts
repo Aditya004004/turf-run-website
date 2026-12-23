@@ -4,7 +4,7 @@ export const siteConfig = {
   motto: "Run • Explore • Own More",
   description:
     "Real-world GPS territory conquest on Android. Run outdoors to close loops, claim local territories, earn 25 RPG badges, and compete with full privacy transparency.",
-  url: process.env.NEXT_PUBLIC_SITE_URL || "https://turf-run.vercel.app",
+  url: process.env.NEXT_PUBLIC_SITE_URL || "https://turf-run-website.vercel.app",
   supportEmail: "turfrun1@gmail.com",
   legalEntity: "Turf Run (Independent Developer)",
   jurisdiction: "India",

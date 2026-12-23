@@ -22,6 +22,6 @@ npm run build
 
 ## Deploying to Vercel
 
-1. Import this directory (`web service/` as Vercel Root Directory, or push it to its own GitHub repository).
+1. Deployed from standalone repository `https://github.com/Aditya004004/turf-run-website` (or import `web service/` as Root Directory from the `Turf_Run` monorepo).
 2. Deploy with default Next.js build settings (`npm run build`).
-3. Set `NEXT_PUBLIC_SITE_URL` in Vercel Environment Variables to your live domain (e.g. `https://turf-run.vercel.app` or `https://turfrun.app`) so canonical URLs, OpenGraph metadata, `robots.txt`, and `sitemap.xml` match production.
+3. Set `NEXT_PUBLIC_SITE_URL` in Vercel Environment Variables to the live domain (`https://turf-run-website.vercel.app`, no trailing slash) so canonical URLs, OpenGraph metadata, `robots.txt`, and `sitemap.xml` match production.
